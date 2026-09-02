@@ -11,7 +11,7 @@ A lightweight, self-hosted "what is my IP address" service written in Go. Return
 - Content negotiation: HTML, JSON (`application/json`), and plain text (`text/plain`)
 - Per-IP rate limiting with configurable thresholds
 - Health check endpoint
-- Ready to deploy on [Railway](https://railway.app)
+
 
 ---
 
@@ -100,21 +100,6 @@ Copy `.env.example` to `.env` and adjust the values:
 
 ---
 
-## Deploy on Railway
-
-This project includes `railway.toml` and `nixpacks.toml` for zero-config Railway deployments.
-
-[![Deploy on Railway](https://railway.app/button.svg)](https://railway.app/new/template)
-
-1. Fork this repository
-2. Create a new project on Railway and connect your fork
-3. Add your environment variables in the Railway dashboard
-4. Railway will build and deploy automatically
-
-The `RAILWAY_PUBLIC_DOMAIN` environment variable is picked up automatically when running on Railway.
-
----
-
 ## Project Structure
 
 ```
@@ -124,8 +109,6 @@ go-myip/
 ├── shared/           # GeoIP lookup and environment setup
 ├── templates/        # HTML templates
 ├── .env.example      # Example configuration
-├── nixpacks.toml     # Nixpacks build config
-└── railway.toml      # Railway deployment config
 ```
 
 ---

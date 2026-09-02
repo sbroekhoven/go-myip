@@ -30,7 +30,6 @@ func SetupEnv(path string) {
 		logger.Error("Config error details",
 			zap.String("error_type", fmt.Sprintf("%T", err)),
 			zap.String("error", err.Error()))
-		// On Railway, .env file might not exist - that's okay
 		if _, ok := err.(viper.ConfigFileNotFoundError); ok {
 			logger.Info("No .env file found, using environment variables only")
 		} else {
