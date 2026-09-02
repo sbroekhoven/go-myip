@@ -15,7 +15,6 @@ import (
 	"github.com/labstack/echo/v4/middleware"
 	"github.com/spf13/viper"
 	"go.uber.org/zap"
-	"golang.org/x/time/rate"
 )
 
 type TemplateRenderer struct {
@@ -70,35 +69,6 @@ func main() {
 			return nil
 		},
 	}))
-
-	limiter_rate, limiter_burst, limiter_expires := shared.GetRateLimitConfig()
-
-	// Rate limiter — applied per route, not globally (excludes /health)
-	rateLimiter := middleware.RateLimiterWithConfig(middleware.RateLimiterConfig{
-		Store: middleware.NewRateLimiterMemoryStoreWithConfig(
-			middleware.RateLimiterMemoryStoreConfig{
-				Rate:      rate.Limit(limiter_rate / 60.0), // X requests per minute
-				Burst:     limiter_burst,
-				ExpiresIn: limiter_expires,
-			},
-		),
-		IdentifierExtractor: func(c echo.Context) (string, error) {
-			return getClientIP(c.Request()), nil
-		},
-		DenyHandler: func(c echo.Context, identifier string, err error) error {
-			accept := c.Request().Header.Get("Accept")
-			if strings.Contains(accept, "application/json") {
-				return c.JSON(http.StatusTooManyRequests, map[string]string{
-					"error": "rate limit exceeded, please slow down",
-				})
-			}
-			if strings.Contains(accept, "text/plain") {
-				return c.String(http.StatusTooManyRequests, "Rate limit exceeded, please slow down.\n")
-			}
-			return c.HTML(http.StatusTooManyRequests, "<p>Rate limit exceeded — please slow down.</p>")
-		},
-	})
-	// app.Use(rateLimiter) // ---> Not the same rate limiter for all
 
 	t := template.Must(template.ParseGlob("templates/*.html"))
 	app.Renderer = &TemplateRenderer{templates: t}
@@ -188,14 +158,14 @@ func main() {
 			"Tinylytics":    viper.GetString("TINYLYTICS"),
 		})
 
-	}, rateLimiter)
+	})
 
 	app.GET("/lookup", func(c echo.Context) error {
 		return c.Render(http.StatusOK, "lookup.html", map[string]interface{}{
 			"MaxIPs":     100,
 			"Tinylytics": viper.GetString("TINYLYTICS"),
 		})
-	}, rateLimiter)
+	})
 
 	app.POST("/lookup", func(c echo.Context) error {
 		const maxIPs = 100
@@ -265,7 +235,7 @@ func main() {
 			"MaxIPs":     100,
 			"Tinylytics": viper.GetString("TINYLYTICS"),
 		})
-	}, rateLimiter)
+	})
 
 	app.GET("/health", func(c echo.Context) error {
 		logger.Info("/health called")
