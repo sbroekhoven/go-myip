@@ -8,7 +8,6 @@ import (
 	"main/shared"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -32,25 +31,32 @@ func main() {
 	shared.SetupEnv(".")
 	logger.Info("Application initialized successfully")
 
-	// When on railway, the public domain is available in the environment variable RAILWAY_PUBLIC_DOMAIN.
-	domain := os.Getenv("RAILWAY_PUBLIC_DOMAIN")
+	domain := viper.GetString("APP_DOMAIN")
 	logger.Info("Running on domain", zap.String("domain", domain))
 
 	var MaxmindDB string
 	var MaxmindASNDB string
 	if viper.GetString("GEOIP_ENABLED") == "true" {
 		logger.Info("GeoIP lookups are enabled")
+
 		var err error
 		MaxmindDB, err = shared.DownloadGeoLiteDB()
 		if err != nil {
-			logger.Fatal("Failed to download GeoLite2-City database", zap.Error(err))
+			logger.Error("GeoLite2-City database unavailable, continuing without city geolocation", zap.Error(err))
+		} else {
+			logger.Info("GeoLite2-City database ready", zap.String("file", MaxmindDB))
 		}
-		logger.Info("GeoLite2-City database downloaded successfully", zap.String("file", MaxmindDB))
+
 		MaxmindASNDB, err = shared.DownloadGeoLiteASNDB()
 		if err != nil {
-			logger.Fatal("Failed to download GeoLite2-ASN database", zap.Error(err))
+			logger.Error("GeoLite2-ASN database unavailable, continuing without ASN lookups", zap.Error(err))
+		} else {
+			logger.Info("GeoLite2-ASN database ready", zap.String("file", MaxmindASNDB))
 		}
-		logger.Info("GeoLite2-ASN database downloaded successfully", zap.String("file", MaxmindASNDB))
+
+		refreshInterval := shared.GetGeoIPRefreshInterval()
+		logger.Info("Starting GeoIP background refresher", zap.Duration("interval", refreshInterval))
+		shared.StartGeoIPRefresher(refreshInterval)
 	} else {
 		logger.Info("GeoIP lookups are disabled")
 	}
@@ -270,8 +276,12 @@ func main() {
 		})
 	})
 
-	logger.Info("Starting server on port 8080")
-	if err := app.Start(":8080"); err != nil {
+	port := viper.GetString("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	logger.Info("Starting server", zap.String("port", port))
+	if err := app.Start(":" + port); err != nil {
 		logger.Fatal("Server failed to start", zap.Error(err))
 	}
 }

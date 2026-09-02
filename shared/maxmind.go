@@ -5,22 +5,90 @@ import (
 	"compress/gzip"
 	"fmt"
 	"io"
+	"main/logger"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/spf13/viper"
+	"go.uber.org/zap"
 )
 
 const maxFileSize = 100 << 20 // 100 MB
 
+// MaxMind publishes new GeoLite2 builds roughly twice a week, so this keeps
+// data at most a few days stale by default.
+const defaultGeoIPRefreshInterval = 72 * time.Hour
+
 func DownloadGeoLiteDB() (string, error) {
-	return downloadGeoLiteEdition("GeoLite2-City")
+	return ensureGeoLiteEdition("GeoLite2-City")
 }
 
 func DownloadGeoLiteASNDB() (string, error) {
-	return downloadGeoLiteEdition("GeoLite2-ASN")
+	return ensureGeoLiteEdition("GeoLite2-ASN")
+}
+
+// GetGeoIPRefreshInterval returns how often the background refresher should
+// re-download the GeoLite2 databases, configurable via
+// GEOIP_REFRESH_INTERVAL_HOURS.
+func GetGeoIPRefreshInterval() time.Duration {
+	hours := viper.GetInt("GEOIP_REFRESH_INTERVAL_HOURS")
+	if hours <= 0 {
+		return defaultGeoIPRefreshInterval
+	}
+	return time.Duration(hours) * time.Hour
+}
+
+// StartGeoIPRefresher periodically re-downloads the GeoLite2-City and
+// GeoLite2-ASN databases in the background. Lookups open the .mmdb file
+// fresh on every request (see LookupIP/LookupASN), so atomically replacing
+// the file here is enough for new data to take effect without restarting
+// the process. A failed refresh is logged and leaves the previous file in
+// place.
+func StartGeoIPRefresher(interval time.Duration) {
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for range ticker.C {
+			refreshEdition("GeoLite2-City")
+			refreshEdition("GeoLite2-ASN")
+		}
+	}()
+}
+
+func refreshEdition(editionID string) {
+	if _, err := downloadGeoLiteEdition(editionID); err != nil {
+		logger.Error("Failed to refresh GeoLite2 database, keeping previous copy",
+			zap.String("edition", editionID), zap.Error(err))
+		return
+	}
+	logger.Info("Refreshed GeoLite2 database", zap.String("edition", editionID))
+}
+
+// ensureGeoLiteEdition downloads the given edition, falling back to an
+// existing on-disk copy (e.g. persisted via a mounted volume across
+// restarts) if the download fails, so a transient MaxMind outage doesn't
+// take geolocation down entirely.
+func ensureGeoLiteEdition(editionID string) (string, error) {
+	path, err := downloadGeoLiteEdition(editionID)
+	if err == nil {
+		return path, nil
+	}
+
+	existing := geoLiteDBPath(editionID)
+	if info, statErr := os.Stat(existing); statErr == nil && !info.IsDir() {
+		logger.Warn("Using existing on-disk GeoLite2 database after download failure",
+			zap.String("edition", editionID), zap.Error(err))
+		return existing, nil
+	}
+
+	return "", err
+}
+
+func geoLiteDBPath(editionID string) string {
+	return filepath.Join("geoip", editionID+".mmdb")
 }
 
 func downloadGeoLiteEdition(editionID string) (string, error) {
@@ -81,22 +149,32 @@ func downloadGeoLiteEdition(editionID string) (string, error) {
 
 		baseName := filepath.Base(header.Name)
 		destPath := filepath.Join("geoip", baseName)
+		// Download to a temp file and rename into place so a lookup
+		// racing with a refresh never sees a partially written file.
+		tmpPath := destPath + ".tmp"
 
-		outFile, err := os.Create(destPath)
+		outFile, err := os.Create(tmpPath)
 		if err != nil {
-			return "", fmt.Errorf("failed to create file %s: %w", destPath, err)
+			return "", fmt.Errorf("failed to create file %s: %w", tmpPath, err)
 		}
 
 		written, err := io.Copy(outFile, io.LimitReader(tarReader, maxFileSize))
 		if err != nil {
 			outFile.Close()
-			return "", fmt.Errorf("failed to write file %s: %w", destPath, err)
+			os.Remove(tmpPath)
+			return "", fmt.Errorf("failed to write file %s: %w", tmpPath, err)
 		}
 		if written >= maxFileSize {
 			outFile.Close()
+			os.Remove(tmpPath)
 			return "", fmt.Errorf("file %s exceeds maximum allowed size of %d bytes, aborting", destPath, maxFileSize)
 		}
 		outFile.Close()
+
+		if err := os.Rename(tmpPath, destPath); err != nil {
+			os.Remove(tmpPath)
+			return "", fmt.Errorf("failed to move %s into place: %w", destPath, err)
+		}
 
 		mmdbFilename = baseName
 	}

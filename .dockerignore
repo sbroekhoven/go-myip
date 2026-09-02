@@ -1,0 +1,6 @@
+.git
+.github
+.env
+geoip/
+*.md
+TODO.md

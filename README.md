@@ -88,9 +88,11 @@ Copy `.env.example` to `.env` and adjust the values:
 
 | Variable                              | Default | Description                                      |
 |---------------------------------------|---------|--------------------------------------------------|
+| `APP_DOMAIN`                          |         | Public domain this instance is served from (logged on startup) |
 | `GEOIP_ENABLED`                       | `false` | Enable geolocation lookups via GeoLite2          |
 | `MAXMIND_ACCOUNT_ID`                  |         | MaxMind account ID (required if GeoIP enabled)   |
 | `MAXMIND_LICENSE_KEY`                 |         | MaxMind license key (required if GeoIP enabled)  |
+| `GEOIP_REFRESH_INTERVAL_HOURS`        | `72`    | How often to re-download the GeoLite2 databases  |
 | `APP_RATE_LIMIT_REQUESTS_PER_MINUTE`  | `20`    | Max requests per minute per IP                   |
 | `APP_RATE_LIMIT_BURST`                | `5`     | Burst size for rate limiter                      |
 | `APP_RATE_LIMIT_EXPIRES_SECONDS`      | `360`   | Rate limiter memory expiry in seconds            |
