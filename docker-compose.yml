@@ -4,20 +4,17 @@ services:
     container_name: go-myip
     restart: unless-stopped
     ports:
-      - "${PORT:-8080}:${PORT:-8080}"
+      # Only reachable from this machine, for a reverse proxy on the host.
+      # Use "${PORT:-8080}:8080" to make it reachable from other machines.
+      - "127.0.0.1:${PORT:-8080}:8080"
     env_file:
       - .env
+    environment:
+      - PORT=8080
     volumes:
-      # Persists the downloaded GeoLite2 databases across container
-      # recreations, so a MaxMind outage on startup can fall back to the
-      # last-known-good copy instead of running with GeoIP disabled.
+      # Keeps the downloaded GeoLite2 databases when the container is
+      # recreated, so lookups work right away after a restart
       - geoip-data:/app/geoip
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:${PORT:-8080}/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
 
 volumes:
   geoip-data:

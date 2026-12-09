@@ -1,0 +1,52 @@
+{{define "head"}}
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <meta name="author" content="Sebastian Broekhoven">
+    <meta name="description" content="See your public IP address, its location and network, and look up other IP addresses.">
+    <title>{{.PageTitle}}</title>
+    {{ with .SiteURL }}
+    <link rel="canonical" href="{{.}}/{{if eq $.Page "lookup"}}lookup{{end}}">
+    <meta property="og:url" content="{{.}}/">
+    {{ end }}
+    <meta property="og:title" content="{{.PageTitle}}">
+    <meta property="og:description" content="See your public IP address, its location and network.">
+    <link rel="stylesheet" href="/static/pico.min.css">
+    <link rel="stylesheet" href="/static/app.css">
+    {{ with .TinylyticsSite }}
+    <script defer src="https://tinylytics.app/js/script.js" data-site="{{.}}"></script>
+    {{ end }}
+</head>
+
+<body>
+    <header class="container">
+        <nav>
+            <ul>
+                <li><strong>{{.PageTitle}}</strong></li>
+            </ul>
+            <ul>
+                <li><a href="/" {{if eq .Page "home"}}aria-current="page"{{end}}>My IP</a></li>
+                <li><a href="/lookup" {{if eq .Page "lookup"}}aria-current="page"{{end}}>IP lookup</a></li>
+                <li><a href="https://github.com/sbroekhoven/go-myip">Source on GitHub</a></li>
+            </ul>
+        </nav>
+    </header>
+{{end}}
+
+{{define "footer"}}
+    <footer class="container">
+        <small>
+            Open source: this site is <a href="https://github.com/sbroekhoven/go-myip">go-myip</a>.
+            {{ if .GeoIPEnabled }}Location data by <a href="https://www.maxmind.com">MaxMind GeoLite2</a>.{{ end }}
+            <br>
+            A <a href="https://suspiciousbytes.com">suspiciousbytes.com</a> project.
+        </small>
+    </footer>
+</body>
+
+</html>
+{{end}}

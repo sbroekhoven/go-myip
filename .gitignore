@@ -17,3 +17,4 @@
 .env
 geoip/
 TODO.md
+/go-myip

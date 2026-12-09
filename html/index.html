@@ -1,0 +1,50 @@
+{{define "index"}}{{template "head" .}}
+    <main class="container">
+        <hgroup>
+            <h1>What is my IP address?</h1>
+            <p>The public address your connection uses, as seen by this site.</p>
+        </hgroup>
+
+        {{ with .Info }}
+        <article>
+            <p class="ip"><code>{{.IP}}</code></p>
+            {{ with .Note }}<p class="warning-text"><small>{{.}}</small></p>{{ end }}
+        </article>
+
+        <div class="overflow-auto">
+            <table class="striped">
+                <tbody>
+                    <tr>
+                        <th scope="row">User agent</th>
+                        <td class="url">{{ if .UserAgent }}{{.UserAgent}}{{ else }}-{{ end }}</td>
+                    </tr>
+                    {{ with .City }}<tr>
+                        <th scope="row">City</th>
+                        <td>{{.}}</td>
+                    </tr>{{ end }}
+                    {{ with .Country }}<tr>
+                        <th scope="row">Country</th>
+                        <td>{{.}} ({{$.Info.CountryCode}})</td>
+                    </tr>{{ end }}
+                    {{ with .Continent }}<tr>
+                        <th scope="row">Continent</th>
+                        <td>{{.}} ({{$.Info.ContinentCode}})</td>
+                    </tr>{{ end }}
+                    {{ with .ASN }}<tr>
+                        <th scope="row">Network (ASN)</th>
+                        <td>AS{{.}}{{ with $.Info.Organization }}, {{.}}{{ end }}</td>
+                    </tr>{{ end }}
+                </tbody>
+            </table>
+        </div>
+        {{ end }}
+
+        <h2>From the command line</h2>
+        <p>Command line tools get just the address. Ask for JSON or text for more details.</p>
+        <pre><code>curl {{.BaseURL}}
+curl {{.BaseURL}}/json
+curl -H "Accept: text/plain" {{.BaseURL}}</code></pre>
+        <p>PowerShell:</p>
+        <pre><code>Invoke-RestMethod {{.BaseURL}}/json</code></pre>
+    </main>
+{{template "footer" .}}{{end}}

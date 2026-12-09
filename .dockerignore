@@ -3,4 +3,8 @@
 .env
 geoip/
 *.md
-TODO.md
+docker-compose.yml
+go-myip
+*.exe
+*.test
+*.out

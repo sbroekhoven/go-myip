@@ -1,0 +1,33 @@
+/* Same base styles as unshortened */
+
+/* Keep long values like user agents and IPv6 addresses from stretching the
+   page on small screens */
+.url {
+    overflow-wrap: anywhere;
+}
+
+/* Error message in Pico's red */
+article.error {
+    border-left: 0.25rem solid var(--pico-del-color);
+    color: var(--pico-del-color);
+}
+
+/* Warning or note */
+article.warning {
+    border-left: 0.25rem solid var(--pico-mark-background-color);
+}
+
+/* The visitor's IP address, large and easy to select and copy */
+.ip {
+    margin: 0;
+    font-size: clamp(1.25rem, 5vw, 2.25rem);
+    overflow-wrap: anywhere;
+}
+
+.ip code {
+    user-select: all;
+}
+
+.warning-text {
+    margin: 0.5rem 0 0;
+}
