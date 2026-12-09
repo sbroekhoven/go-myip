@@ -12,7 +12,7 @@ COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/go-myip .
 
 # ---- Runtime stage ----
-FROM alpine:3.24
+FROM alpine:3.25
 
 # ca-certificates for the MaxMind downloads. A fixed numeric user ID, so
 # Kubernetes' runAsNonRoot can verify it.
