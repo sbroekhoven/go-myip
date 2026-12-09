@@ -211,7 +211,18 @@ func (c *config) handler() http.Handler {
 	mux.HandleFunc("GET /json", c.homeJSON)
 	mux.HandleFunc("GET /lookup", c.lookupForm)
 	mux.HandleFunc("POST /lookup", c.lookupPost)
-	health := func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok\n")) }
+	// health always answers 200 while the server runs. A missing GeoIP
+	// database is reported in the body but isn't a failure: restarting the
+	// container wouldn't fix it and would only use up MaxMind downloads.
+	health := func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		status := "geoip: disabled\n"
+		if c.geo != nil {
+			status = c.geo.status(time.Now())
+		}
+		fmt.Fprint(w, "ok\n"+status)
+	}
 	mux.HandleFunc("GET /healthz", health)
 	mux.HandleFunc("GET /health", health) // older name, kept for existing monitors
 	mux.Handle("GET /static/", http.StripPrefix("/static/", noDirListing(http.FileServerFS(static))))

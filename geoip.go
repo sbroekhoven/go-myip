@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -109,7 +110,55 @@ func (g *geoDB) load() error {
 		}
 	}
 	g.readers.Store(next)
+	for _, d := range next.list() {
+		if d.reader != nil {
+			slog.Info("GeoIP database loaded", "edition", d.edition, "built", buildDate(d.reader).Format(time.DateOnly))
+		} else {
+			slog.Warn("GeoIP database not loaded, lookups miss its data", "edition", d.edition)
+		}
+	}
 	return errors.Join(errs...)
+}
+
+// staleAfter is when a database counts as outdated. MaxMind publishes new
+// builds twice a week, so an older one means the downloads keep failing.
+const staleAfter = 14 * 24 * time.Hour
+
+// status describes each database for /healthz, one line per database
+func (g *geoDB) status(now time.Time) string {
+	var b strings.Builder
+	for _, d := range g.readers.Load().list() {
+		switch {
+		case d.reader == nil:
+			fmt.Fprintf(&b, "%s: not loaded\n", d.edition)
+		default:
+			built := buildDate(d.reader)
+			fmt.Fprintf(&b, "%s: loaded, built %s", d.edition, built.Format(time.DateOnly))
+			if now.Sub(built) > staleAfter {
+				b.WriteString(", outdated")
+			}
+			b.WriteString("\n")
+		}
+	}
+	return b.String()
+}
+
+type namedReader struct {
+	edition string
+	reader  *geoip2.Reader
+}
+
+// list returns the databases in a fixed order. It works on a nil
+// geoReaders, which means nothing has been loaded yet.
+func (rs *geoReaders) list() []namedReader {
+	if rs == nil {
+		rs = &geoReaders{}
+	}
+	return []namedReader{{cityEdition, rs.city}, {asnEdition, rs.asn}}
+}
+
+func buildDate(r *geoip2.Reader) time.Time {
+	return time.Unix(int64(r.Metadata().BuildEpoch), 0).UTC()
 }
 
 // keepUpdated loads the databases from an earlier run, downloads fresh ones

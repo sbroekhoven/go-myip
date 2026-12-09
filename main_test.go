@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 const browserAccept = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
@@ -253,6 +254,43 @@ func TestHealth(t *testing.T) {
 		if rec := get(h, path, ""); rec.Code != http.StatusOK {
 			t.Errorf("%s: got %d", path, rec.Code)
 		}
+	}
+}
+
+func TestHealthGeoIPStatus(t *testing.T) {
+	tests := []struct {
+		name string
+		geo  *geoDB
+		want []string
+	}{
+		{"disabled", nil, []string{"ok\n", "geoip: disabled"}},
+		{"nothing loaded yet", &geoDB{dir: t.TempDir()}, []string{"GeoLite2-City: not loaded", "GeoLite2-ASN: not loaded"}},
+		{"loaded", newTestGeoDB(t), []string{"GeoLite2-City: loaded, built ", "GeoLite2-ASN: loaded, built "}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := newTestConfig(t)
+			c.geo = tt.geo
+			rec := get(c.handler(), "/healthz", "")
+			if rec.Code != http.StatusOK {
+				t.Fatalf("got status %d, want 200 even without GeoIP data", rec.Code)
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(rec.Body.String(), want) {
+					t.Errorf("body %q does not contain %q", rec.Body.String(), want)
+				}
+			}
+		})
+	}
+}
+
+func TestGeoStatusOutdated(t *testing.T) {
+	g := newTestGeoDB(t)
+	if s := g.status(time.Now()); strings.Contains(s, "outdated") {
+		t.Errorf("fresh database reported as outdated: %q", s)
+	}
+	if s := g.status(time.Now().Add(30 * 24 * time.Hour)); !strings.Contains(s, "outdated") {
+		t.Errorf("old database not reported as outdated: %q", s)
 	}
 }
 
